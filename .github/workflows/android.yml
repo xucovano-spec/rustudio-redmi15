@@ -16,7 +16,7 @@ on:
           - universal
 
 permissions:
-  contents: read
+  contents: write
 
 env:
   # The same as in ci.yml: they are part of the cache key.
@@ -90,3 +90,12 @@ jobs:
           name: rustudio-android-${{ inputs.abi }}
           path: target/android/rustudio-*-${{ inputs.abi }}.apk
           retention-days: 14
+
+      - name: Publish Redmi 15 APK Release
+        run: |
+          APK=$(ls target/android/rustudio-*-${{ inputs.abi }}.apk | head -n 1)
+          TAG="redmi15-${{ inputs.abi }}-v${{ github.run_number }}"
+          gh release create "$TAG" "$APK" --target "${{ github.sha }}" --title "Gemini Studio Redmi 15 (${{ inputs.abi }}) v${{ github.run_number }}" || \
+          gh release upload "$TAG" "$APK" --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}

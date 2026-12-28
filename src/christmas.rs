@@ -21,7 +21,8 @@ pub fn is_active() -> bool {
             return v != "0" && !v.is_empty();
         }
         use chrono::Datelike;
-        chrono::Local::now().month() == 12
+        let now = chrono::Local::now();
+        now.month() == 12 || (now.month() == 1 && now.day() <= 10)
     })
 }
 
@@ -87,9 +88,12 @@ pub fn trigger(ctx: &egui::Context) {
 /// Renders and steps falling snow particles when active; a single relaxed
 /// atomic check (zero allocations / repaints) when idle.
 pub fn paint_overlay(ctx: &egui::Context) {
-    if !SNOW_ACTIVE.load(Ordering::Relaxed) {
+    let active = is_active();
+    let snow_on = SNOW_ACTIVE.load(Ordering::Relaxed);
+    if !active && !snow_on {
         return;
     }
+
     let dt = ctx.input(|i| i.stable_dt).clamp(0.001, 0.05);
     let t = ctx.input(|i| i.time) as f32;
     let rect = ctx.content_rect();
@@ -98,39 +102,123 @@ pub fn paint_overlay(ctx: &egui::Context) {
         egui::Id::new("christmas_snow_overlay"),
     ));
 
-    let Ok(mut flakes) = SNOW.lock() else {
-        return;
-    };
-    flakes.retain_mut(|f| {
-        f.y += f.vy * dt;
-        let dx = (t * (1.2 + f.radius * 0.15) + f.phase).sin() * f.sway * dt;
-        f.x += dx;
-
-        if f.y > rect.bottom() + f.radius + 4.0 {
-            return false;
-        }
-        if f.y >= rect.top() - f.radius * 2.0 {
-            // Fade gently near the bottom edge.
-            let fade = ((rect.bottom() - f.y) / 70.0).clamp(0.0, 1.0);
-            let a = (f.alpha as f32 * fade) as u8;
-            if a > 2 {
-                let pos = Pos2::new(f.x, f.y);
-                // Soft icy halo so flakes stay crisp on both dark and light themes.
-                painter.circle_filled(
-                    pos,
-                    f.radius + 1.1,
-                    Color32::from_rgba_unmultiplied(150, 200, 245, a / 3),
-                );
-                painter.circle_filled(pos, f.radius, Color32::from_rgba_unmultiplied(255, 255, 255, a));
+    // Seed gentle ambient New Year snow once (kept ultra-light on Android / Redmi 15).
+    if active && !snow_on {
+        if let Ok(mut flakes) = SNOW.lock() {
+            if flakes.is_empty() {
+                let count = if cfg!(target_os = "android") { 28 } else { 42 };
+                let w = rect.width().max(320.0);
+                let h = rect.height().max(480.0);
+                flakes.reserve(count);
+                for _ in 0..count {
+                    let depth = next_f32();
+                    flakes.push(Flake {
+                        x: rect.left() + next_f32() * w,
+                        y: rect.top() + next_f32() * h,
+                        vy: 22.0 + depth * 38.0,
+                        radius: 1.2 + depth * 2.0,
+                        phase: next_f32() * std::f32::consts::TAU,
+                        sway: 10.0 + (1.0 - depth * 0.4) * 16.0,
+                        alpha: (70.0 + depth * 95.0) as u8,
+                    });
+                }
+                SNOW_ACTIVE.store(true, Ordering::Relaxed);
             }
         }
-        true
-    });
+    }
 
-    if flakes.is_empty() {
-        flakes.shrink_to_fit();
-        SNOW_ACTIVE.store(false, Ordering::Relaxed);
-    } else {
+    // Animated twinkling New Year 2027 garland fairy lights in Gemini + Gold palette.
+    if active && rect.width() > 160.0 {
+        const LIGHT_COLORS: [(u8, u8, u8); 5] = [
+            (66, 133, 244),  // Gemini Blue
+            (155, 114, 203), // Gemini Purple
+            (217, 101, 112), // Gemini Rose-Coral
+            (255, 215, 0),   // New Year Gold
+            (56, 189, 248),  // Ice Cyan
+        ];
+        let count = if cfg!(target_os = "android") { 14 } else { 20 };
+        let step = rect.width() / count as f32;
+        let top_y = rect.top() + 3.0;
+        for i in 0..=count {
+            let x = rect.left() + i as f32 * step;
+            let sag = ((i as f32 * 0.65).sin().abs()) * 6.0;
+            let y = top_y + sag;
+            if i < count {
+                let nx = rect.left() + (i + 1) as f32 * step;
+                let nsag = (((i + 1) as f32 * 0.65).sin().abs()) * 6.0;
+                painter.line_segment(
+                    [Pos2::new(x, y), Pos2::new(nx, top_y + nsag)],
+                    egui::Stroke::new(1.0, Color32::from_rgba_unmultiplied(155, 114, 203, 75)),
+                );
+            }
+            let (r, g, b) = LIGHT_COLORS[i % LIGHT_COLORS.len()];
+            let twinkle = 0.50 + 0.50 * (t * 2.4 + i as f32 * 1.13).sin();
+            let glow_a = (38.0 + 72.0 * twinkle) as u8;
+            let core_a = (120.0 + 135.0 * twinkle) as u8;
+            let p = Pos2::new(x, y + 2.0);
+            painter.circle_filled(p, 5.2, Color32::from_rgba_unmultiplied(r, g, b, glow_a));
+            painter.circle_filled(p, 2.2, Color32::from_rgba_unmultiplied(r, g, b, core_a));
+        }
+
+        // Subtle Gemini + New Year 2027 watermark in bottom-left safe area.
+        let wm_pos = Pos2::new(rect.left() + 12.0, rect.bottom() - 10.0);
+        let label = if cfg!(target_os = "android") {
+            "✦ Gemini Studio · 2027 · Redmi 15"
+        } else {
+            "✦ Gemini Studio · Happy New Year 2027"
+        };
+        painter.text(
+            wm_pos,
+            egui::Align2::LEFT_BOTTOM,
+            label,
+            egui::FontId::proportional(10.5),
+            Color32::from_rgba_unmultiplied(192, 178, 232, 115),
+        );
+    }
+
+    let mut any_snow = false;
+    if let Ok(mut flakes) = SNOW.lock() {
+        let w = rect.width().max(320.0);
+        for f in flakes.iter_mut() {
+            f.y += f.vy * dt;
+            let dx = (t * (1.2 + f.radius * 0.15) + f.phase).sin() * f.sway * dt;
+            f.x += dx;
+
+            if f.y > rect.bottom() + f.radius + 4.0 {
+                if active {
+                    // Recycle ambient flake gently without reallocating memory (zero leak!).
+                    f.y = rect.top() - 6.0;
+                    f.x = rect.left() + next_f32() * w;
+                }
+            }
+            if f.y >= rect.top() - f.radius * 2.0 && f.y <= rect.bottom() + f.radius + 2.0 {
+                let fade = ((rect.bottom() - f.y) / 70.0).clamp(0.0, 1.0);
+                let a = (f.alpha as f32 * fade) as u8;
+                if a > 2 {
+                    let pos = Pos2::new(f.x, f.y);
+                    painter.circle_filled(
+                        pos,
+                        f.radius + 1.0,
+                        Color32::from_rgba_unmultiplied(155, 195, 255, a / 3),
+                    );
+                    painter.circle_filled(pos, f.radius, Color32::from_rgba_unmultiplied(245, 248, 255, a));
+                }
+            }
+        }
+        if !active {
+            flakes.retain(|f| f.y <= rect.bottom() + f.radius + 4.0);
+            if flakes.is_empty() {
+                flakes.shrink_to_fit();
+                SNOW_ACTIVE.store(false, Ordering::Relaxed);
+            }
+        }
+        any_snow = !flakes.is_empty();
+    }
+
+    if active {
+        // Low-overhead pacing (~24 Hz) saves battery & GPU on Redmi 15.
+        ctx.request_repaint_after(Duration::from_millis(42));
+    } else if any_snow {
         ctx.request_repaint();
     }
 }

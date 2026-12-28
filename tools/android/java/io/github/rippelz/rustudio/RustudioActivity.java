@@ -1141,12 +1141,18 @@ public class RustudioActivity extends NativeActivity {
             if (current == null || modes == null || modes.length == 0) {
                 return;
             }
+            // Redmi 15 (4G Adreno 610 / 5G Adreno 619): cap display requests to 60 Hz
+            // rather than forcing 144 Hz AdaptiveSync, keeping frames smooth and thermals cool.
             Display.Mode best = current;
+            float bestDiff = Math.abs(current.getRefreshRate() - 60.0f);
             for (Display.Mode m : modes) {
                 if (m.getPhysicalWidth() == current.getPhysicalWidth()
-                        && m.getPhysicalHeight() == current.getPhysicalHeight()
-                        && m.getRefreshRate() > best.getRefreshRate() + 0.5f) {
-                    best = m;
+                        && m.getPhysicalHeight() == current.getPhysicalHeight()) {
+                    float diff = Math.abs(m.getRefreshRate() - 60.0f);
+                    if (diff + 0.5f < bestDiff && m.getRefreshRate() <= 60.5f) {
+                        best = m;
+                        bestDiff = diff;
+                    }
                 }
             }
             WindowManager.LayoutParams lp = window.getAttributes();
@@ -1155,15 +1161,16 @@ public class RustudioActivity extends NativeActivity {
                 lp.preferredDisplayModeId = best.getModeId();
                 changed = true;
             }
-            if (best.getRefreshRate() > 60.5f && Math.abs(lp.preferredRefreshRate - best.getRefreshRate()) > 0.5f) {
-                lp.preferredRefreshRate = best.getRefreshRate();
+            float targetHz = Math.min(60.0f, best.getRefreshRate());
+            if (Math.abs(lp.preferredRefreshRate - targetHz) > 0.5f) {
+                lp.preferredRefreshRate = targetHz;
                 changed = true;
             }
             if (changed) {
                 window.setAttributes(lp);
-                Log.i(TAG, "Requested display mode " + best.getModeId() + " (" + best.getRefreshRate() + " Hz)");
+                Log.i(TAG, "Redmi 15: locked display mode " + best.getModeId() + " (" + targetHz + " Hz)");
             }
-            safeNativeDisplayRefreshHz(best.getRefreshRate());
+            safeNativeDisplayRefreshHz(targetHz);
         } catch (Throwable t) {
             Log.w(TAG, "applyPreferredRefreshRate failed", t);
         }

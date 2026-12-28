@@ -62,6 +62,34 @@ pub fn android_main(app: AndroidApp) {
         unsafe { std::env::set_var("WGPU_BACKEND", "gl") };
     }
 
+    // Xiaomi Redmi 15 (4G Snapdragon 685 / Adreno 610 baseline; 5G SD6s Gen 3 / Adreno 619 upper target).
+    // Apply lightweight defaults strictly once on the startup thread before workers spawn.
+    // Users can still override any key via environment variables or Settings.
+    unsafe {
+        if std::env::var_os("WGPU_BACKEND").is_none() {
+            // OpenGL ES 3.2 avoids Vulkan 1.1 driver quirks on Adreno 610 (Redmi 15 4G).
+            std::env::set_var("WGPU_BACKEND", "gl");
+        }
+        let defaults: &[(&str, &str)] = &[
+            ("RUSTUDIO_PERF_RESOLUTION", "75"),   // ~720p internal scale on 1080x2340 FHD+ LCD
+            ("RUSTUDIO_PERF_DETAIL", "low"),      // Keep RAM strictly < 1.2 GB on 4 GB HyperOS
+            ("RUSTUDIO_PERF_SSAO", "off"),        // Skip heavy screen-space AO pass on Adreno 610
+            ("RUSTUDIO_PERF_SHADOWS", "reduced"), // Smaller sun shadow tiles
+            ("RUSTUDIO_PERF_GRASS", "off"),       // Save GPU & VRAM
+            ("RUSTUDIO_PERF_BLOOM", "off"),       // Save fill-rate on Adreno 610
+            ("RUSTUDIO_PERF_FPS", "60"),          // Match HyperOS cap & 60 Hz sweet spot
+            ("RUSTUDIO_PERF_FPS_WHEN_HOT", "30"), // Thermal fallback for heavy 3D
+            ("RUSTUDIO_PERF_PRESENT", "fifo"),    // Power-efficient vsync pacing
+            ("RUSTUDIO_PERF_IDLE", "pause"),      // Zero wasted idle draws on 7000 mAh sessions
+            ("RUSTUDIO_CHRISTMAS", "1"),          // Animated New Year 2027 + Gemini theme
+        ];
+        for (key, value) in defaults {
+            if std::env::var_os(key).is_none() {
+                std::env::set_var(key, value);
+            }
+        }
+    }
+
     // Initialize diagnostics first so `DiagnosticLogger` owns the global logger
     // and tees every record to Android `logcat`, `Android/data/.../files/Logs/`,
     // and early-release auto-telemetry.
@@ -74,7 +102,7 @@ pub fn android_main(app: AndroidApp) {
 
     log::info!(
         target: "rustudio::android",
-        "Starting Rustudio Android (sid={}, test_loop={})",
+        "Starting Gemini Studio — Redmi 15 Edition (GLES 3.2, 75% scale, 60 FPS cap, sid={}, test_loop={})",
         rustudio_core::android_telemetry::session_id(),
         rustudio_core::android_ffi::is_test_loop(),
     );

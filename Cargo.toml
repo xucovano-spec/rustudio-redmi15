@@ -110,11 +110,11 @@ inherits = "release"
 lto = "fat"
 codegen-units = 1
 
-# Optimized Android APK release profile: thin LTO + single codegen unit enables
-# cross-crate inlining across rustudio-* on ARM64 without slowing desktop dev builds.
+# Optimized Android APK release profile for Xiaomi Redmi 15 (SD685/SD6s Gen 3):
+# size-optimized opt-level = "s" + thin LTO shrinks APK & lowers RAM/I-cache footprint.
 [profile.release-android]
 inherits = "release"
-opt-level = 3
+opt-level = "s"
 lto = "thin"
 codegen-units = 1
 strip = "symbols"

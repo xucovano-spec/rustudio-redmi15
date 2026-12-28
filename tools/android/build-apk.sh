@@ -96,7 +96,7 @@ if [ "$(uname -s)" = "Darwin" ]; then
     HOST_TAG="darwin-x86_64"
 fi
 TOOLCHAIN="$NDK/toolchains/llvm/prebuilt/$HOST_TAG/bin"
-API_LEVEL=28
+API_LEVEL=34
 
 VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
 CORE_VERSION="${VERSION%%[-+]*}"
