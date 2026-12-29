@@ -102,11 +102,11 @@ pub fn paint_overlay(ctx: &egui::Context) {
         egui::Id::new("christmas_snow_overlay"),
     ));
 
-    // Seed gentle ambient New Year snow once (kept ultra-light on Android / Redmi 15).
+    // Seed gentle ambient New Year snow once (minimal overdraw for Adreno 610 / 17 GB/s LPDDR4X).
     if active && !snow_on {
         if let Ok(mut flakes) = SNOW.lock() {
             if flakes.is_empty() {
-                let count = if cfg!(target_os = "android") { 28 } else { 42 };
+                let count = if cfg!(target_os = "android") { 14 } else { 36 };
                 let w = rect.width().max(320.0);
                 let h = rect.height().max(480.0);
                 flakes.reserve(count);
@@ -115,11 +115,11 @@ pub fn paint_overlay(ctx: &egui::Context) {
                     flakes.push(Flake {
                         x: rect.left() + next_f32() * w,
                         y: rect.top() + next_f32() * h,
-                        vy: 22.0 + depth * 38.0,
-                        radius: 1.2 + depth * 2.0,
+                        vy: 20.0 + depth * 32.0,
+                        radius: 1.2 + depth * 1.8,
                         phase: next_f32() * std::f32::consts::TAU,
-                        sway: 10.0 + (1.0 - depth * 0.4) * 16.0,
-                        alpha: (70.0 + depth * 95.0) as u8,
+                        sway: 8.0 + (1.0 - depth * 0.4) * 14.0,
+                        alpha: (75.0 + depth * 95.0) as u8,
                     });
                 }
                 SNOW_ACTIVE.store(true, Ordering::Relaxed);
@@ -127,7 +127,7 @@ pub fn paint_overlay(ctx: &egui::Context) {
         }
     }
 
-    // Animated twinkling New Year 2027 holly garland lights in Burgundy-Gold festive palette.
+    // Animated twinkling New Year 2027 holly garland lights (trimmed count on Android to cut overdraw).
     if active && rect.width() > 160.0 {
         const LIGHT_COLORS: [(u8, u8, u8); 5] = [
             (255, 212, 92),  // Warm Gold
@@ -136,34 +136,34 @@ pub fn paint_overlay(ctx: &egui::Context) {
             (255, 236, 179), // Champagne White
             (72, 168, 96),   // Pine Green
         ];
-        let count = if cfg!(target_os = "android") { 14 } else { 20 };
+        let count = if cfg!(target_os = "android") { 10 } else { 20 };
         let step = rect.width() / count as f32;
         let top_y = rect.top() + 3.0;
         for i in 0..=count {
             let x = rect.left() + i as f32 * step;
-            let sag = ((i as f32 * 0.65).sin().abs()) * 6.0;
+            let sag = ((i as f32 * 0.65).sin().abs()) * 5.0;
             let y = top_y + sag;
             if i < count {
                 let nx = rect.left() + (i + 1) as f32 * step;
-                let nsag = (((i + 1) as f32 * 0.65).sin().abs()) * 6.0;
+                let nsag = (((i + 1) as f32 * 0.65).sin().abs()) * 5.0;
                 painter.line_segment(
                     [Pos2::new(x, y), Pos2::new(nx, top_y + nsag)],
                     egui::Stroke::new(1.5, Color32::from_rgba_unmultiplied(46, 107, 56, 155)),
                 );
             }
             let (r, g, b) = LIGHT_COLORS[i % LIGHT_COLORS.len()];
-            let twinkle = 0.50 + 0.50 * (t * 2.4 + i as f32 * 1.13).sin();
-            let glow_a = (45.0 + 85.0 * twinkle) as u8;
-            let core_a = (140.0 + 115.0 * twinkle) as u8;
+            let twinkle = 0.50 + 0.50 * (t * 2.1 + i as f32 * 1.13).sin();
+            let glow_a = (45.0 + 75.0 * twinkle) as u8;
+            let core_a = (150.0 + 105.0 * twinkle) as u8;
             let p = Pos2::new(x, y + 2.0);
-            painter.circle_filled(p, 5.6, Color32::from_rgba_unmultiplied(r, g, b, glow_a));
-            painter.circle_filled(p, 2.3, Color32::from_rgba_unmultiplied(r, g, b, core_a));
+            painter.circle_filled(p, 5.0, Color32::from_rgba_unmultiplied(r, g, b, glow_a));
+            painter.circle_filled(p, 2.2, Color32::from_rgba_unmultiplied(r, g, b, core_a));
         }
 
         // Subtle Gemini + New Year 2027 watermark in bottom-left safe area.
         let wm_pos = Pos2::new(rect.left() + 12.0, rect.bottom() - 10.0);
         let label = if cfg!(target_os = "android") {
-            "✦ Gemini Studio · 2027 · Redmi 15"
+            "✦ Gemini Studio · 2027 · Redmi 15 4G (creek)"
         } else {
             "✦ Gemini Studio · Happy New Year 2027"
         };
@@ -172,7 +172,7 @@ pub fn paint_overlay(ctx: &egui::Context) {
             egui::Align2::LEFT_BOTTOM,
             label,
             egui::FontId::proportional(10.5),
-            Color32::from_rgba_unmultiplied(192, 178, 232, 115),
+            Color32::from_rgba_unmultiplied(230, 199, 178, 125),
         );
     }
 
@@ -186,7 +186,7 @@ pub fn paint_overlay(ctx: &egui::Context) {
 
             if f.y > rect.bottom() + f.radius + 4.0 {
                 if active {
-                    // Recycle ambient flake gently without reallocating memory (zero leak!).
+                    // Recycle ambient flake gently without reallocating memory (zero GC/heap churn!).
                     f.y = rect.top() - 6.0;
                     f.x = rect.left() + next_f32() * w;
                 }
@@ -196,12 +196,14 @@ pub fn paint_overlay(ctx: &egui::Context) {
                 let a = (f.alpha as f32 * fade) as u8;
                 if a > 2 {
                     let pos = Pos2::new(f.x, f.y);
+                    // Skip soft halo overdraw on Android to protect Adreno 610 fillrate.
+                    #[cfg(not(target_os = "android"))]
                     painter.circle_filled(
                         pos,
                         f.radius + 1.0,
                         Color32::from_rgba_unmultiplied(155, 195, 255, a / 3),
                     );
-                    painter.circle_filled(pos, f.radius, Color32::from_rgba_unmultiplied(245, 248, 255, a));
+                    painter.circle_filled(pos, f.radius, Color32::from_rgba_unmultiplied(255, 248, 235, a));
                 }
             }
         }
@@ -216,8 +218,9 @@ pub fn paint_overlay(ctx: &egui::Context) {
     }
 
     if active {
-        // Low-overhead pacing (~24 Hz) saves battery & GPU on Redmi 15.
-        ctx.request_repaint_after(Duration::from_millis(42));
+        // Ultra-light pacing on Android (~12 Hz) cuts GPU fillrate while keeping smooth drift.
+        let ms = if cfg!(target_os = "android") { 80 } else { 42 };
+        ctx.request_repaint_after(Duration::from_millis(ms));
     } else if any_snow {
         ctx.request_repaint();
     }

@@ -62,27 +62,28 @@ pub fn android_main(app: AndroidApp) {
         unsafe { std::env::set_var("WGPU_BACKEND", "gl") };
     }
 
-    // Xiaomi Redmi 15 (4G Snapdragon 685 / Adreno 610 baseline; 5G SD6s Gen 3 / Adreno 619 upper target).
-    // Apply lightweight defaults strictly once on the startup thread before workers spawn.
+    // Xiaomi Redmi 15 4G (`creek`: 25062RN2DE/DA/DY/DL — Snapdragon 685 SM6225-AD, Adreno 610
+    // 1-pipeline / 128-shader, 17 GB/s shared LPDDR4X, <= 400-600 MB target RAM on 4 GB HyperOS).
+    // Strictly tuned for maximum FPS & zero memory-bandwidth bottlenecks on the 4G baseline.
     // Users can still override any key via environment variables or Settings.
     unsafe {
         if std::env::var_os("WGPU_BACKEND").is_none() {
-            // OpenGL ES 3.2 avoids Vulkan 1.1 driver quirks on Adreno 610 (Redmi 15 4G).
+            // OpenGL ES 3.2 is faster and more stable than Vulkan 1.1 on Adreno 610.
             std::env::set_var("WGPU_BACKEND", "gl");
         }
         let defaults: &[(&str, &str)] = &[
-            ("RUSTUDIO_PERF_RESOLUTION", "75"),   // ~720p internal scale on 1080x2340 FHD+ LCD
-            ("RUSTUDIO_PERF_DETAIL", "low"),      // Keep RAM strictly < 1.2 GB on 4 GB HyperOS
-            ("RUSTUDIO_PERF_SSAO", "off"),        // Skip heavy screen-space AO pass on Adreno 610
-            ("RUSTUDIO_PERF_SHADOWS", "reduced"), // Smaller sun shadow tiles
-            ("RUSTUDIO_PERF_GRASS", "off"),       // Save GPU & VRAM
-            ("RUSTUDIO_PERF_BLOOM", "off"),       // Save fill-rate on Adreno 610
-            ("RUSTUDIO_PERF_FPS", "60"),          // Match HyperOS cap & 60 Hz sweet spot
-            ("RUSTUDIO_PERF_FPS_WHEN_HOT", "30"), // Thermal fallback for heavy 3D
+            ("RUSTUDIO_PERF_RESOLUTION", "65"),   // ~700p 3D scale (cuts 1080x2340 fillrate by ~58%)
+            ("RUSTUDIO_PERF_DETAIL", "low"),      // Keep RAM <= 400-600 MB on 4 GB HyperOS
+            ("RUSTUDIO_PERF_SSAO", "off"),        // Skip screen-space AO pass (17 GB/s bus)
+            ("RUSTUDIO_PERF_SHADOWS", "off"),     // Skip real-time shadow maps on Adreno 610
+            ("RUSTUDIO_PERF_GRASS", "off"),       // Save vertex/fillrate & VRAM
+            ("RUSTUDIO_PERF_BLOOM", "off"),       // Skip HDR bloom post-process pass
+            ("RUSTUDIO_PERF_FPS", "60"),          // 16.6 ms frame budget (HyperOS sweet spot)
+            ("RUSTUDIO_PERF_FPS_WHEN_HOT", "30"), // Thermal fallback for heavy scenes
             ("RUSTUDIO_PERF_PRESENT", "fifo"),    // Power-efficient vsync pacing
-            ("RUSTUDIO_PERF_IDLE", "pause"),      // Zero wasted idle draws on 7000 mAh sessions
-            ("RUSTUDIO_PERF_BACKGROUND", "run"),  // Keep MCP & sessions 100% alive in background
-            ("RUSTUDIO_CHRISTMAS", "1"),          // Animated Festive Burgundy-Gold 2027 theme
+            ("RUSTUDIO_PERF_IDLE", "pause"),      // Zero wasted idle draws
+            ("RUSTUDIO_PERF_BACKGROUND", "run"),  // Keep MCP & sessions alive in background
+            ("RUSTUDIO_CHRISTMAS", "1"),          // Ultra-light Festive Burgundy-Gold 2027 theme
         ];
         for (key, value) in defaults {
             if std::env::var_os(key).is_none() {
