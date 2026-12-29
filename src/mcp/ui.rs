@@ -386,7 +386,7 @@ impl Editor {
             let mut want_close = false;
             let mut no_scroll_rects: Vec<Rect> = Vec::new();
             let mut body_top_y: Option<f32> = None;
-            let mut win = egui::Window::new("MCP Server")
+            let mut win = egui::Window::new("✦ Gemini Studio · MCP Control Center")
                 .id(egui::Id::new("mcp_panel"))
                 .order(egui::Order::Foreground)
                 .open(&mut open)
@@ -569,10 +569,7 @@ impl Editor {
         egui::Frame::NONE
             .inner_margin(egui::Margin { left: 14, right: 12, top: 4, bottom: 10 })
             .show(ui, |ui| {
-                #[cfg(target_arch = "wasm32")]
-                let title = "Rustudio Web";
-                #[cfg(not(target_arch = "wasm32"))]
-                let title = "Rustudio MCP";
+                let title = "Gemini Studio MCP";
                 ui.add(egui::Label::new(RichText::new(title).strong().size(13.0).color(theme::text())).truncate());
                 ui.add_space(4.0);
                 let pill_bg = Color32::from_rgba_unmultiplied(col.r(), col.g(), col.b(), 32);
@@ -736,127 +733,76 @@ impl Editor {
     }
 
     fn mcp_settings_ui(&mut self, ui: &mut egui::Ui, narrow: bool) {
+        const CF_MCP_URL: &str = "https://gemer-mcp.xucovano.workers.dev/mcp";
+        const GCP_MCP_URL: &str = "https://universal-3d-mcp-852540749475.europe-west2.run.app/mcp";
+        const OPENAPI_URL: &str = "https://gemer-mcp.xucovano.workers.dev/openapi.json";
+
         let mut changed = false;
         let touch_sized = mcp_touch_sized(narrow);
+        let (status_col, status_badge, _) = self.mcp_status_badge();
 
-        #[cfg(not(any(target_arch = "wasm32", target_os = "ios", target_os = "android")))]
-        let forced = std::env::var_os("RUSTUDIO_MCP").is_some_and(|v| !v.is_empty() && v != "0");
-        #[cfg(any(target_arch = "wasm32", target_os = "ios", target_os = "android"))]
-        let forced = false;
-
-        section_heading(ui, "Server");
-        ui.add_space(8.0);
-        setting_row(ui, narrow, "MCP Server", |ui| {
-            changed |= toggle_row(ui, &mut self.mcp.settings.enabled, None, touch_sized);
-            if forced {
-                ui.add_space(3.0);
-                ui.label(RichText::new("Forced on via RUSTUDIO_MCP").size(11.5).color(theme::text_dim()));
-            }
-        });
-
-        ui.add_space(12.0);
-        section_divider(ui);
-        ui.add_space(12.0);
-
-        section_heading(ui, "Transport");
-        ui.add_space(8.0);
-        setting_row(ui, narrow, "Protocol", |ui| {
-            #[cfg(target_arch = "wasm32")]
-            ui.label(RichText::new("Streamable HTTP (WebSocket relay + OAuth 2.1)").size(12.5).color(theme::text()));
-            #[cfg(any(target_os = "ios", target_os = "android"))]
-            ui.label(RichText::new("Streamable HTTP (Local 127.0.0.1 + Cloud Relay)").size(12.5).color(theme::text()));
-            #[cfg(not(any(target_arch = "wasm32", target_os = "ios", target_os = "android")))]
-            ui.label(RichText::new("Streamable HTTP (127.0.0.1)").size(12.5).color(theme::text()));
-        });
-        ui.add_space(6.0);
-        setting_row(ui, narrow, "Smart Keep-Alive", |ui| {
-            ui.label(
-                RichText::new("Auto-reconnect ON — stays active in background until manual Disconnect")
-                    .size(11.5)
-                    .color(theme::select()),
-            );
-        });
-        ui.add_space(6.0);
-        setting_row(ui, narrow, "Universal Bridge", |ui| {
-            ui.horizontal_wrapped(|ui| {
-                const BRIDGE_URL: &str = "https://universal-3d-mcp-852540749475.europe-west2.run.app/mcp";
-                ui.label(RichText::new(BRIDGE_URL).size(11.0).color(theme::text_dim()));
-                if secondary_small_btn(ui, "Copy", touch_sized).clicked() {
-                    ui.ctx().copy_text(BRIDGE_URL.to_owned());
-                }
+        // 1. Hero Status Banner + Master Switch
+        card_frame(ui, |ui| {
+            ui.horizontal(|ui| {
+                let (dr, _) = ui.allocate_exact_size(Vec2::splat(14.0), Sense::hover());
+                ui.painter().circle_filled(dr.center(), 5.5, status_col);
+                ui.vertical(|ui| {
+                    ui.label(
+                        RichText::new(format!("Universal MCP · {}", status_badge))
+                            .size(15.5)
+                            .strong()
+                            .color(Color32::WHITE),
+                    );
+                    ui.label(
+                        RichText::new("24/7 Cloudflare + Google Cloud Run · Smart Keep-Alive ON")
+                            .size(11.5)
+                            .color(theme::select()),
+                    );
+                });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    changed |= toggle_row(ui, &mut self.mcp.settings.enabled, None, touch_sized);
+                });
             });
         });
+
+        ui.add_space(12.0);
+        section_heading(ui, "One-Tap AI Links (ChatGPT · Claude · Gemini · Antigravity)");
         ui.add_space(8.0);
 
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let port_label = if cfg!(any(target_os = "ios", target_os = "android")) { "Local Port" } else { "Port" };
-            setting_row(ui, narrow, port_label, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    let mut port = self.mcp.settings.port;
-                    if ui.add(egui::DragValue::new(&mut port).range(1024..=65535)).changed() {
-                        self.mcp.settings.port = port;
-                        changed = true;
-                        self.mcp.retry();
-                    }
-                    if port != DEFAULT_PORT && secondary_small_btn(ui, "Default", touch_sized).clicked() {
-                        self.mcp.settings.port = DEFAULT_PORT;
-                        changed = true;
-                        self.mcp.retry();
-                    }
-                    if let Some(p) = self.mcp.port() {
-                        if self.mcp.env_port.is_some() {
-                            ui.label(RichText::new(format!("using {p} (RUSTUDIO_MCP)")).size(11.5).color(theme::text_dim()));
-                        } else if p != self.mcp.settings.port {
-                            ui.label(RichText::new(format!("using {p} (port taken)")).size(11.5).color(theme::text_dim()));
+        for (id, label, url) in [
+            ("cf_mcp", "Cloudflare MCP (24/7 Fast Edge)", CF_MCP_URL),
+            ("gcp_mcp", "Google Cloud Run MCP", GCP_MCP_URL),
+            ("openapi_url", "ChatGPT Custom GPT / OpenAPI 3.1", OPENAPI_URL),
+        ] {
+            card_frame(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(label).size(12.5).strong().color(theme::text()));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let copy_lbl = if is_recently_copied(ui.ctx(), id) { "Copied!" } else { "Copy" };
+                        if secondary_small_btn(ui, copy_lbl, touch_sized).clicked() {
+                            copy_text(ui.ctx(), url.to_owned());
+                            mark_copied(ui.ctx(), id);
                         }
-                    }
+                    });
                 });
+                ui.add_space(4.0);
+                mono_pill_box(ui, url);
             });
-            #[cfg(any(target_os = "ios", target_os = "android"))]
-            ui.add_space(8.0);
+            ui.add_space(6.0);
         }
 
-        #[cfg(any(target_arch = "wasm32", target_os = "ios", target_os = "android"))]
-        {
-            let url = self.mcp_current_url();
-            setting_row(ui, narrow, "Endpoint URL", |ui| {
-                mono_pill_box(ui, &url);
-                ui.add_space(6.0);
-                ui.horizontal_wrapped(|ui| {
-                    let url_copy_lbl = if is_recently_copied(ui.ctx(), "settings_url") { "Copied!" } else { "Copy URL" };
-                    if secondary_small_btn(ui, url_copy_lbl, touch_sized).clicked() {
-                        copy_text(ui.ctx(), url.clone());
-                        mark_copied(ui.ctx(), "settings_url");
-                    }
-                    if secondary_small_btn(ui, "New URL", touch_sized)
-                        .on_hover_text("Rotates your session URL; existing clients will need the new URL")
-                        .clicked()
-                    {
-                        self.mcp.settings.session_id = super::settings::new_session_id();
-                        changed = true;
-                        self.mcp.retry();
-                    }
-                });
-            });
-            let relay_state = self.mcp.web.as_ref().map(|w| w.state());
-            if let Some(msg) = relay_unready_warning(self.mcp.settings.enabled, relay_state.as_ref()) {
-                ui.add_space(8.0);
-                warning_banner(ui, &msg);
-            }
-        }
-
-        ui.add_space(12.0);
+        ui.add_space(8.0);
         section_divider(ui);
         ui.add_space(12.0);
 
-        section_heading(ui, "Authentication");
+        // 2. Clean Token Controls
+        section_heading(ui, "Access & Security");
         ui.add_space(8.0);
         setting_row(ui, narrow, "Require Token", |ui| {
             changed |= toggle_row(ui, &mut self.mcp.settings.require_token, None, touch_sized);
         });
         ui.add_space(8.0);
-        setting_row(ui, narrow, "Bearer Token", |ui| {
+        setting_row(ui, narrow, "API Token", |ui| {
             let shown = ui.ctx().data(|d| d.get_temp::<bool>(egui::Id::new("mcp_show_token"))).unwrap_or(false);
             let t = self.mcp.settings.token.clone();
             let display = if shown {
@@ -887,57 +833,41 @@ impl Editor {
 
         if !self.mcp.settings.require_token {
             ui.add_space(8.0);
-            let msg = if cfg!(target_arch = "wasm32") {
-                "Token auth is off — anyone with the URL can control this tab."
-            } else if cfg!(any(target_os = "ios", target_os = "android")) {
-                "Token auth is off — anyone with the URL can control this session."
-            } else {
-                "Token auth is off — any local app can control Rustudio."
-            };
-            warning_banner(ui, msg);
+            warning_banner(ui, "Token auth is off — anyone with your link can control Gemini Studio.");
         }
 
-        #[cfg(any(target_arch = "wasm32", target_os = "ios", target_os = "android"))]
+        // 3. Optional collapsible Advanced Local Engine (hidden by default so UI stays clean)
+        #[cfg(not(target_arch = "wasm32"))]
         {
-            if let Some(w) = &self.mcp.web {
-                let oauth = w.oauth_clients();
-                if !oauth.is_empty() {
-                    ui.add_space(12.0);
-                    section_divider(ui);
-                    ui.add_space(12.0);
-                    ui.horizontal(|ui| {
-                        ui.label(RichText::new("Paired OAuth Clients").size(14.5).strong().color(Color32::WHITE));
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if secondary_small_btn(ui, "Revoke All", touch_sized).clicked() {
-                                w.revoke_all_oauth();
+            ui.add_space(12.0);
+            egui::CollapsingHeader::new(RichText::new("Advanced (Local Engine)").size(12.0).color(theme::text_dim()))
+                .id_salt("mcp_adv_local")
+                .show(ui, |ui| {
+                    ui.add_space(6.0);
+                    setting_row(ui, narrow, "Internal Port", |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            let mut port = self.mcp.settings.port;
+                            if ui.add(egui::DragValue::new(&mut port).range(1024..=65535)).changed() {
+                                self.mcp.settings.port = port;
+                                changed = true;
+                                self.mcp.retry();
+                            }
+                            if port != DEFAULT_PORT && secondary_small_btn(ui, "Default", touch_sized).clicked() {
+                                self.mcp.settings.port = DEFAULT_PORT;
+                                changed = true;
+                                self.mcp.retry();
                             }
                         });
                     });
-                    ui.add_space(6.0);
-                    for c in oauth {
-                        card_frame(ui, |ui| {
-                            ui.horizontal(|ui| {
-                                ui.label(RichText::new(&c.name).size(12.5).color(theme::text()));
-                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                    if secondary_small_btn(ui, "Revoke", touch_sized).clicked() {
-                                        w.revoke_client(&c.client_id);
-                                    }
-                                });
-                            });
-                        });
-                        ui.add_space(4.0);
-                    }
-                }
-            }
-            if cfg!(any(target_os = "ios", target_os = "android")) || rustudio_core::rustudio_settings::mobile_ui() {
-                ui.add_space(10.0);
-                let hint = if cfg!(target_arch = "wasm32") {
-                    "Keep Rustudio Web in the foreground while an agent calls tools (iOS pauses background tabs)."
-                } else {
-                    "Keep Rustudio in the foreground while an agent calls tools (mobile OSes pause background apps)."
-                };
-                info_banner(ui, hint);
-            }
+                });
+        }
+
+        if cfg!(any(target_os = "ios", target_os = "android")) || rustudio_core::rustudio_settings::mobile_ui() {
+            ui.add_space(10.0);
+            info_banner(
+                ui,
+                "Redmi 15 tip: Set Battery → Unrestricted and Lock Gemini Studio in Recents so AI stays connected 24/7.",
+            );
         }
 
         if changed {
@@ -1007,58 +937,24 @@ impl Editor {
     }
 
     fn mcp_connect_ui(&mut self, ui: &mut egui::Ui, touch_sized: bool) {
-        let url = self.mcp_current_url();
+        const CF_MCP_URL: &str = "https://gemer-mcp.xucovano.workers.dev/mcp";
+        const GCP_MCP_URL: &str = "https://universal-3d-mcp-852540749475.europe-west2.run.app/mcp";
+        const OPENAPI_URL: &str = "https://gemer-mcp.xucovano.workers.dev/openapi.json";
+
         let token = self.mcp.settings.require_token.then_some(self.mcp.settings.token.as_str());
-        let sn = snippets(&url, token);
+        let cf_sn = snippets(CF_MCP_URL, token);
 
-        #[cfg(any(target_arch = "wasm32", target_os = "ios", target_os = "android"))]
-        {
-            let relay_state = self.mcp.web.as_ref().map(|w| w.state());
-            if let Some(msg) = relay_unready_warning(self.mcp.settings.enabled, relay_state.as_ref()) {
-                warning_banner(ui, &msg);
-                ui.add_space(10.0);
-            }
-        }
-
-        #[cfg(any(target_os = "ios", target_os = "android"))]
-        {
-            let local_url = self.mcp.local_url();
-            let local_sn = snippets(&local_url, token);
-            snippet_card(ui, "Local Streamable HTTP Endpoint (Termux / On-Device / adb forward)", &local_url, 1, touch_sized);
+        snippet_card(ui, "Cloudflare MCP (Recommended · 24/7 Edge)", CF_MCP_URL, 1, touch_sized);
+        ui.add_space(10.0);
+        snippet_card(ui, "Google Cloud Run MCP", GCP_MCP_URL, 1, touch_sized);
+        ui.add_space(10.0);
+        snippet_card(ui, "ChatGPT Custom GPT / OpenAPI 3.1", OPENAPI_URL, 1, touch_sized);
+        ui.add_space(10.0);
+        snippet_card(ui, "Universal Streamable HTTP JSON (Claude / Antigravity / Cursor)", &cf_sn.json_http, 7, touch_sized);
+        if let Some(t) = token {
             ui.add_space(10.0);
-            snippet_card(ui, "Local Streamable HTTP JSON", &local_sn.json_http, 7, touch_sized);
-            ui.add_space(10.0);
-            snippet_card(ui, "Remote Relay Endpoint URL", &url, 1, touch_sized);
-            ui.add_space(10.0);
-            snippet_card(ui, "Remote Streamable HTTP JSON", &sn.json_http, 7, touch_sized);
-            if let Some(t) = token {
-                ui.add_space(10.0);
-                let hdr = format!("Authorization: Bearer {t}");
-                snippet_card(ui, "Authorization Header", &hdr, 1, touch_sized);
-            }
-        }
-
-        #[cfg(target_arch = "wasm32")]
-        {
-            snippet_card(ui, "MCP Endpoint URL", &url, 1, touch_sized);
-            ui.add_space(10.0);
-            snippet_card(ui, "Streamable HTTP JSON", &sn.json_http, 7, touch_sized);
-            if let Some(t) = token {
-                ui.add_space(10.0);
-                let hdr = format!("Authorization: Bearer {t}");
-                snippet_card(ui, "Authorization Header", &hdr, 1, touch_sized);
-            }
-        }
-
-        #[cfg(not(any(target_arch = "wasm32", target_os = "ios", target_os = "android")))]
-        {
-            snippet_card(ui, "Streamable HTTP JSON", &sn.json_http, 7, touch_sized);
-            ui.add_space(10.0);
-            snippet_card(ui, "Stdio Bridge JSON (any window)", &sn.json_stdio, 6, touch_sized);
-            ui.add_space(10.0);
-            snippet_card(ui, "CLI (stdio bridge)", &sn.claude_stdio, 1, touch_sized);
-            ui.add_space(10.0);
-            snippet_card(ui, "CLI (direct HTTP)", &sn.claude_http, 1, touch_sized);
+            let hdr = format!("Authorization: Bearer {t}");
+            snippet_card(ui, "Authorization Header", &hdr, 1, touch_sized);
         }
     }
 
