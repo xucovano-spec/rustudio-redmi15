@@ -18,25 +18,26 @@ use egui::{Color32, CornerRadius, Stroke};
 pub mod defaults {
     use egui::Color32;
 
-    pub const BG: Color32 = Color32::from_rgb(8, 11, 20);
-    pub const PANEL: Color32 = Color32::from_rgb(13, 17, 30);
-    pub const PANEL_ALT: Color32 = Color32::from_rgb(24, 30, 52);
-    pub const PANEL_DARK: Color32 = Color32::from_rgb(10, 14, 25);
+    /// Festive Burgundy-Gold Christmas / New Year 2027 palette.
+    pub const BG: Color32 = Color32::from_rgb(61, 11, 16);
+    pub const PANEL: Color32 = Color32::from_rgb(94, 19, 27);
+    pub const PANEL_ALT: Color32 = Color32::from_rgb(118, 26, 36);
+    pub const PANEL_DARK: Color32 = Color32::from_rgb(74, 14, 20);
     /// The menu bar.
-    pub const MENU_BAR: Color32 = Color32::from_rgb(6, 9, 17);
-    /// The selected ribbon tab / toggled tool.
-    pub const ACTIVE_TAB: Color32 = Color32::from_rgb(33, 38, 69);
-    pub const DIVIDER: Color32 = Color32::from_rgb(45, 38, 74);
-    pub const TEXT: Color32 = Color32::from_rgb(243, 246, 255);
-    pub const TEXT_DIM: Color32 = Color32::from_rgb(154, 167, 199);
-    /// Gemini signature Blue / Purple / Rose-Coral accents.
-    pub const ACCENT: Color32 = Color32::from_rgb(66, 133, 244);
-    pub const SELECT: Color32 = Color32::from_rgb(155, 114, 203);
-    pub const SELECT_BG: Color32 = Color32::from_rgb(39, 33, 76);
-    pub const HOVER_BG: Color32 = Color32::from_rgb(31, 39, 68);
-    /// 3D hover outline in Gemini Rose-Coral.
-    pub const HOVER_3D: Color32 = Color32::from_rgb(217, 101, 112);
-    pub const FAINT_BG: Color32 = Color32::from_rgb(16, 21, 38);
+    pub const MENU_BAR: Color32 = Color32::from_rgb(53, 9, 14);
+    /// The selected ribbon tab / toggled tool (warm glowing gold).
+    pub const ACTIVE_TAB: Color32 = Color32::from_rgb(201, 130, 41);
+    pub const DIVIDER: Color32 = Color32::from_rgb(212, 162, 76);
+    pub const TEXT: Color32 = Color32::from_rgb(255, 248, 235);
+    pub const TEXT_DIM: Color32 = Color32::from_rgb(230, 199, 178);
+    /// Warm amber-gold accents matching the festive toolbar.
+    pub const ACCENT: Color32 = Color32::from_rgb(229, 149, 46);
+    pub const SELECT: Color32 = Color32::from_rgb(245, 196, 81);
+    pub const SELECT_BG: Color32 = Color32::from_rgb(154, 90, 26);
+    pub const HOVER_BG: Color32 = Color32::from_rgb(140, 35, 45);
+    /// 3D hover outline in warm festive gold.
+    pub const HOVER_3D: Color32 = Color32::from_rgb(245, 196, 81);
+    pub const FAINT_BG: Color32 = Color32::from_rgb(82, 16, 23);
     /// The Device Simulator (sampled from Studio 0.748's captures): its bar,
     /// the bar's pills (light while their menu is open), the device frame's
     /// black and dark grey bodies, its side buttons and side frame, and the

@@ -768,6 +768,24 @@ impl Editor {
             #[cfg(not(any(target_arch = "wasm32", target_os = "ios", target_os = "android")))]
             ui.label(RichText::new("Streamable HTTP (127.0.0.1)").size(12.5).color(theme::text()));
         });
+        ui.add_space(6.0);
+        setting_row(ui, narrow, "Smart Keep-Alive", |ui| {
+            ui.label(
+                RichText::new("Auto-reconnect ON — stays active in background until manual Disconnect")
+                    .size(11.5)
+                    .color(theme::select()),
+            );
+        });
+        ui.add_space(6.0);
+        setting_row(ui, narrow, "Universal Bridge", |ui| {
+            ui.horizontal_wrapped(|ui| {
+                const BRIDGE_URL: &str = "https://universal-3d-mcp-852540749475.europe-west2.run.app/mcp";
+                ui.label(RichText::new(BRIDGE_URL).size(11.0).color(theme::text_dim()));
+                if secondary_small_btn(ui, "Copy", touch_sized).clicked() {
+                    ui.ctx().copy_text(BRIDGE_URL.to_owned());
+                }
+            });
+        });
         ui.add_space(8.0);
 
         #[cfg(not(target_arch = "wasm32"))]

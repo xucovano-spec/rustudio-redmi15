@@ -127,14 +127,14 @@ pub fn paint_overlay(ctx: &egui::Context) {
         }
     }
 
-    // Animated twinkling New Year 2027 garland fairy lights in Gemini + Gold palette.
+    // Animated twinkling New Year 2027 holly garland lights in Burgundy-Gold festive palette.
     if active && rect.width() > 160.0 {
         const LIGHT_COLORS: [(u8, u8, u8); 5] = [
-            (66, 133, 244),  // Gemini Blue
-            (155, 114, 203), // Gemini Purple
-            (217, 101, 112), // Gemini Rose-Coral
-            (255, 215, 0),   // New Year Gold
-            (56, 189, 248),  // Ice Cyan
+            (255, 212, 92),  // Warm Gold
+            (255, 174, 66),  // Amber
+            (226, 62, 72),   // Holly Berry Red
+            (255, 236, 179), // Champagne White
+            (72, 168, 96),   // Pine Green
         ];
         let count = if cfg!(target_os = "android") { 14 } else { 20 };
         let step = rect.width() / count as f32;
@@ -148,16 +148,16 @@ pub fn paint_overlay(ctx: &egui::Context) {
                 let nsag = (((i + 1) as f32 * 0.65).sin().abs()) * 6.0;
                 painter.line_segment(
                     [Pos2::new(x, y), Pos2::new(nx, top_y + nsag)],
-                    egui::Stroke::new(1.0, Color32::from_rgba_unmultiplied(155, 114, 203, 75)),
+                    egui::Stroke::new(1.5, Color32::from_rgba_unmultiplied(46, 107, 56, 155)),
                 );
             }
             let (r, g, b) = LIGHT_COLORS[i % LIGHT_COLORS.len()];
             let twinkle = 0.50 + 0.50 * (t * 2.4 + i as f32 * 1.13).sin();
-            let glow_a = (38.0 + 72.0 * twinkle) as u8;
-            let core_a = (120.0 + 135.0 * twinkle) as u8;
+            let glow_a = (45.0 + 85.0 * twinkle) as u8;
+            let core_a = (140.0 + 115.0 * twinkle) as u8;
             let p = Pos2::new(x, y + 2.0);
-            painter.circle_filled(p, 5.2, Color32::from_rgba_unmultiplied(r, g, b, glow_a));
-            painter.circle_filled(p, 2.2, Color32::from_rgba_unmultiplied(r, g, b, core_a));
+            painter.circle_filled(p, 5.6, Color32::from_rgba_unmultiplied(r, g, b, glow_a));
+            painter.circle_filled(p, 2.3, Color32::from_rgba_unmultiplied(r, g, b, core_a));
         }
 
         // Subtle Gemini + New Year 2027 watermark in bottom-left safe area.

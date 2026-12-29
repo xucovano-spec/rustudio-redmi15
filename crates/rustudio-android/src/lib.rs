@@ -81,7 +81,8 @@ pub fn android_main(app: AndroidApp) {
             ("RUSTUDIO_PERF_FPS_WHEN_HOT", "30"), // Thermal fallback for heavy 3D
             ("RUSTUDIO_PERF_PRESENT", "fifo"),    // Power-efficient vsync pacing
             ("RUSTUDIO_PERF_IDLE", "pause"),      // Zero wasted idle draws on 7000 mAh sessions
-            ("RUSTUDIO_CHRISTMAS", "1"),          // Animated New Year 2027 + Gemini theme
+            ("RUSTUDIO_PERF_BACKGROUND", "run"),  // Keep MCP & sessions 100% alive in background
+            ("RUSTUDIO_CHRISTMAS", "1"),          // Animated Festive Burgundy-Gold 2027 theme
         ];
         for (key, value) in defaults {
             if std::env::var_os(key).is_none() {
