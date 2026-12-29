@@ -24,9 +24,9 @@ public class KeepAliveService extends Service {
     private static final String CHANNEL_ID = "rustudio_session_keepalive";
     private static final int NOTIF_ID = 41010;
     private static final String PRIMARY_POLL_URL =
-        "https://universal-3d-mcp-852540749475.europe-west2.run.app/api/bridge/poll/roblox?wait_seconds=0&version=rustudio-redmi15";
+        "https://universal-3d-mcp-852540749475.europe-west2.run.app/api/bridge/heartbeat/roblox?version=rustudio-redmi15";
     private static final String FALLBACK_POLL_URL =
-        "https://gemer-mcp.xucovano.workers.dev/api/bridge/poll/roblox?wait_seconds=0&version=rustudio-redmi15";
+        "https://gemer-mcp.xucovano.workers.dev/api/bridge/heartbeat/roblox?version=rustudio-redmi15";
     public static final String ACTION_STOP = "io.github.rippelz.rustudio.ACTION_STOP_KEEPALIVE";
 
     private static volatile boolean running = false;
