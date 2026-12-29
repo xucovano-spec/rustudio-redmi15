@@ -35,6 +35,7 @@
         android:hardwareAccelerated="true"
         android:largeHeap="false"
         android:resizeableActivity="true"
+        android:usesCleartextTraffic="true"
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules">

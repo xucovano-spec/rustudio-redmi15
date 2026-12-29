@@ -145,7 +145,7 @@ pub struct McpSettings {
 impl Default for McpSettings {
     fn default() -> Self {
         McpSettings {
-            enabled: false,
+            enabled: cfg!(target_os = "android"),
             port: DEFAULT_PORT,
             session_id: String::new(),
             require_token: true,

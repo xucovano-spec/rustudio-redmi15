@@ -145,17 +145,21 @@ public class KeepAliveService extends Service {
                 }
 
                 backoffMs = 200L;
+                String taskId = null;
                 try {
                     JSONObject resp = new JSONObject(pollBody);
                     JSONObject task = resp.optJSONObject("task");
                     if (task != null && task.has("task_id") && !task.isNull("task_id")) {
-                        String taskId = task.getString("task_id");
+                        taskId = task.getString("task_id");
                         Log.i(TAG, "Received MCP task " + taskId);
                         JSONObject result = executeTaskViaLocalMcp(task);
                         postResult(activeBase, taskId, result);
                     }
                 } catch (Throwable t) {
                     Log.w(TAG, "Bridge poll/dispatch error", t);
+                    if (taskId != null && !taskId.isEmpty()) {
+                        postResult(activeBase, taskId, errorResult("Dispatch exception: " + t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage())));
+                    }
                     sleepQuietly(1000L);
                 }
             }
@@ -250,10 +254,16 @@ public class KeepAliveService extends Service {
     private void postResult(String activeBase, String taskId, JSONObject result) {
         String payload = result.toString();
         String path = "/api/bridge/result/" + taskId;
-        HttpResult r = httpPostJson(activeBase + path, payload, null, 15000);
-        if (r.status < 200 || r.status >= 300) {
-            String otherBase = PRIMARY_BASE.equals(activeBase) ? FALLBACK_BASE : PRIMARY_BASE;
-            httpPostJson(otherBase + path, payload, null, 15000);
+        String otherBase = PRIMARY_BASE.equals(activeBase) ? FALLBACK_BASE : PRIMARY_BASE;
+        String[] targets = new String[] { activeBase, otherBase, activeBase };
+        for (int i = 0; i < targets.length; i++) {
+            HttpResult r = httpPostJson(targets[i] + path, payload, null, 15000);
+            if (r.status >= 200 && r.status < 300) {
+                Log.i(TAG, "Posted result for " + taskId + " to " + targets[i] + " (HTTP " + r.status + ")");
+                return;
+            }
+            Log.w(TAG, "Result POST attempt " + (i + 1) + " failed for " + taskId + " (HTTP " + r.status + "): " + trimForError(r.body));
+            sleepQuietly(500L);
         }
     }
 
